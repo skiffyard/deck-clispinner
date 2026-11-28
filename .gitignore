@@ -1,2 +1,9 @@
 # release archives
 dist/
+site/
+vendor/
+.jennifer-src/
+.ci-fixtures/
+.check-tiny-*/
+.jfmt-*.tmp
+.docblocks-*/
