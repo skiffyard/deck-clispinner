@@ -1,20 +1,22 @@
-# @mplx/clispinner
+# @skiffyard/clispinner
 
-[![version](https://img.shields.io/github/v/tag/mplx/deck-clispinner?sort=semver&label=version)](https://registry.jennifer-lang.dev/deck/mplx/clispinner)
+[![version](https://img.shields.io/github/v/tag/skiffyard/deck-clispinner?sort=semver&label=version)](https://registry.jennifer-lang.dev/deck/skiffyard/clispinner)
 
 A terminal spinner for Jennifer. The animation runs in its own `spawn`ed task,
 so the caller carries on with the slow work while it spins.
 
+This deck is part of [Skiffyard](https://github.com/skiffyard), small community decks for [Jennifer](https://jennifer-lang.dev/).
+
 ```toml
 [decks]
-"@mplx/clispinner" = "^0.3.0"
+"@skiffyard/clispinner" = "^0.4.0"
 ```
 
-`jvc install` vendors it to `vendor/mplx/clispinner/`. Import it by its scoped
+`jvc install` vendors it to `vendor/skiffyard/clispinner/`. Import it by its scoped
 name, not by a path into `vendor/`:
 
 ```jennifer
-import "@mplx/clispinner/" as spinner;
+import "@skiffyard/clispinner/" as spinner;
 
 def sp as spinner.Spinner init spinner.startSpinner(
     spinner.options("dots", "resolving the dependency graph"));
