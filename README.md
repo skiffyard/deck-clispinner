@@ -5,6 +5,8 @@
 A terminal spinner for Jennifer. The animation runs in its own `spawn`ed task,
 so the caller carries on with the slow work while it spins.
 
+**[Documentation](https://skiffyard.github.io/deck-clispinner/)**
+
 This deck is part of [Skiffyard](https://github.com/skiffyard), small community decks for [Jennifer](https://jennifer-lang.dev/).
 
 ```toml
@@ -111,9 +113,12 @@ multi-row animation. `src/frames.j` is generated from upstream's
 ## Development
 
 ```sh
+tools/check-all.sh                     # the full gate, as CI runs it
 jennifer test src/clispinner_test.j    # API and state machine
 jennifer test src/frames_test.j        # the catalogue
-jennifer lint src/*.j demo.j           # must stay clean
+tools/check-docs.sh                    # docs against the code
+tools/pack.sh dist                     # build the release archive
+jennifer lint demo.j                   # the demo is outside the gate
 ./demo.j                               # the tour; needs a terminal
 ./demo.j multiline                     # soccerVertical and a multi-row status
 ./demo.j names                         # list every spinner
@@ -125,5 +130,5 @@ through its pure functions (`applyCommand`, `advance`, `currentFrame`,
 
 ## Licence
 
-MIT, see [LICENSE.md](LICENSE.md). Copyright (C) 2026 mplx &lt;mplx@jennifer-lang.dev&gt;.
+MIT, see [LICENSE](LICENSE). Copyright (C) 2026 mplx &lt;mplx@jennifer-lang.dev&gt;.
 Animation data from cli-spinners, MIT.
