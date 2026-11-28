@@ -1,7 +1,7 @@
 [package]
-name = "@mplx/clispinner"
-version = "0.3.0"
-description = "a terminal spinner that animates on its own goroutine"
+name = "@skiffyard/clispinner"
+version = "0.4.0"
+description = "A terminal spinner that animates in its own task: 91 animations, status text, nothing drawn off a terminal"
 license = "MIT"
 authors = ["mplx <mplx@jennifer-lang.dev>"]
 keywords = ["spinner", "terminal", "cli", "progress"]
@@ -13,8 +13,9 @@ keywords = ["spinner", "terminal", "cli", "progress"]
 # Project URLs by role. `deck` (the deck's own manifest location) is mandatory;
 # `homepage` and `manual` are optional.
 [package.urls]
-deck = "https://raw.githubusercontent.com/mplx/deck-clispinner/main/deck.toml"
-homepage = "https://github.com/mplx/deck-clispinner"
+deck = "https://raw.githubusercontent.com/skiffyard/deck-clispinner/main/deck.toml"
+homepage = "https://github.com/skiffyard/deck-clispinner"
+manual = "https://skiffyard.github.io/deck-clispinner/"
 
 # Jennifer engines that can run this deck.
 #
