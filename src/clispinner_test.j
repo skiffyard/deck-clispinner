@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.29.0
 #
 # White-box tests for clispinner.j: the spinner API and its animating task.
 # Run with:
@@ -482,7 +482,7 @@ func testCommandsReachARunningSpinner() {
     $sp = statusSpinner($sp, "middle");
     $sp = updateSpinner($sp, options("line", "end"));
     time.sleep(time.fromMilliseconds(60));
-    testing.assertEqual(channel.len($sp.commands), 0);
+    testing.assertEqual(channel.size($sp.commands), 0);
     testing.assertEqual($sp.options.name, "line");
     removeSpinner($sp);
 }

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.29.0
 
 /**
  * A terminal spinner that animates in its own `spawn`ed task.
@@ -102,7 +102,7 @@ export def const FALLBACK_ROWS as int init 24;
  * start.
  * @return {string} `\r` then `ESC[2K`
  */
-export func eraseLine() {
+export func eraseLine() as string {
     return "\r" + esc() + "[2K";
 }
 
@@ -113,7 +113,7 @@ export func eraseLine() {
  * @param rows {int} lines the last block occupied; below 1 counts as 1
  * @return {string} erase sequence
  */
-export func eraseBlock(rows as int) {
+export func eraseBlock(rows as int) as string {
     def out as string init eraseLine();
     def i as int init 1;
     while ($i < $rows) {
@@ -128,7 +128,7 @@ export func eraseBlock(rows as int) {
  * @param frame {string} frame text
  * @return {list of string} lines, in order; one for a single-row frame
  */
-export func frameRows(frame as string) {
+export func frameRows(frame as string) as list of string {
     return strings.split($frame, "\n");
 }
 
@@ -139,7 +139,7 @@ export func frameRows(frame as string) {
  * @param stream {string} `STDOUT` or `STDERR`
  * @return {int} columns, at least 1
  */
-export func terminalWidth(stream as string) {
+export func terminalWidth(stream as string) as int {
     def cols as int init 0;
     try {
         $cols = term.size($stream).cols;
@@ -157,7 +157,7 @@ export func terminalWidth(stream as string) {
  * @param stream {string} `STDOUT` or `STDERR`
  * @return {int} rows, at least 1
  */
-export func terminalHeight(stream as string) {
+export func terminalHeight(stream as string) as int {
     def rows as int init 0;
     try {
         $rows = term.size($stream).rows;
@@ -178,7 +178,7 @@ export func terminalHeight(stream as string) {
  * @param wanted {int} animation height
  * @return {int} rows to draw, at least 1
  */
-export func visibleRows(stream as string, wanted as int) {
+export func visibleRows(stream as string, wanted as int) as int {
     def room as int init terminalHeight($stream) - 1;
     if ($room < 1) {
         return 1;
@@ -198,7 +198,7 @@ export func visibleRows(stream as string, wanted as int) {
  * @param maxRows {int} most rows to keep; below 1 keeps the whole frame
  * @return {string} clipped frame
  */
-export func clipFrame(frame as string, maxRows as int) {
+export func clipFrame(frame as string, maxRows as int) as string {
     def rows as list of string init frameRows($frame);
     if (len($rows) <= $maxRows or $maxRows < 1) {
         return $frame;
@@ -220,7 +220,7 @@ export func clipFrame(frame as string, maxRows as int) {
  * @param budget {int} runes available
  * @return {string} the text, the trimmed text, or "" when `budget` is below 1
  */
-export func fitStatus(status as string, budget as int) {
+export func fitStatus(status as string, budget as int) as string {
     if ($budget < 1) {
         return "";
     }
@@ -254,7 +254,7 @@ func markCut(line as string, width as int) {
  * @param width {int} most runes per chunk
  * @return {list of string} chunks; `[""]` for empty text, `[]` when `width` < 1
  */
-export func wrapHard(text as string, width as int) {
+export func wrapHard(text as string, width as int) as list of string {
     def out as list of string init [];
     if ($width < 1) {
         return $out;
@@ -284,7 +284,7 @@ export func wrapHard(text as string, width as int) {
  * @param width {int} runes available to the right of the spinner
  * @return {list of string} lines; empty for blank text or a budget below 1
  */
-export func layoutStatus(status as string, rows as int, width as int) {
+export func layoutStatus(status as string, rows as int, width as int) as list of string {
     def out as list of string init [];
     if ($rows < 1 or $width < 1 or strings.trim($status) == "") {
         return $out;
@@ -321,7 +321,11 @@ export func layoutStatus(status as string, rows as int, width as int) {
  * @param width {int} terminal width
  * @return {string} block to write, rows joined with "\n"
  */
-export func renderBlock(frame as string, status as string, frameCols as int, width as int) {
+export func renderBlock(
+    frame as string,
+    status as string,
+    frameCols as int,
+    width as int) as string {
     def rows as list of string init frameRows($frame);
     def lines as list of string init layoutStatus($status, len($rows), $width - $frameCols - 2);
     def out as list of string init [];
@@ -341,7 +345,7 @@ export func renderBlock(frame as string, status as string, frameCols as int, wid
  * Control sequence that hides the cursor.
  * @return {string} `ESC[?25l`
  */
-export func hideCursor() {
+export func hideCursor() as string {
     return esc() + "[?25l";
 }
 
@@ -350,7 +354,7 @@ export func hideCursor() {
  * this, including failure paths.
  * @return {string} `ESC[?25h`
  */
-export func showCursor() {
+export func showCursor() as string {
     return esc() + "[?25h";
 }
 
@@ -361,7 +365,7 @@ export func showCursor() {
  * @param label {string} initial status text
  * @return {Options} options for `startSpinner` or `updateSpinner`
  */
-export func options(name as string, label as string) {
+export func options(name as string, label as string) as Options {
     return Options{name: $name, speed: 0, label: $label, stream: STDERR};
 }
 
@@ -371,7 +375,7 @@ export func options(name as string, label as string) {
  * @param opts {Options} options as supplied
  * @return {Options} resolved options
  */
-export func resolveOptions(opts as Options) {
+export func resolveOptions(opts as Options) as Options {
     def out as Options init $opts;
     if ($out.name == "" or not frames.has($out.name)) {
         $out.name = frames.DEFAULT_NAME;
@@ -390,7 +394,7 @@ export func resolveOptions(opts as Options) {
  * @param opts {Options} resolved options
  * @return {int} interval in milliseconds
  */
-export func intervalOf(opts as Options) {
+export func intervalOf(opts as Options) as int {
     if ($opts.speed > 0) {
         return $opts.speed;
     }
@@ -405,7 +409,7 @@ export func intervalOf(opts as Options) {
  * @param status {string} text beside it, "" for none
  * @return {string} the line
  */
-export func renderLine(frame as string, status as string) {
+export func renderLine(frame as string, status as string) as string {
     if (strings.trim($status) == "") {
         return $frame;
     }
@@ -428,7 +432,7 @@ func writeTo(stream as string, s as string) {
  * @param stream {string} `STDOUT` or `STDERR`
  * @return {bool} true for a terminal
  */
-export func drawable(stream as string) {
+export func drawable(stream as string) as bool {
     return os.isTerminal($stream);
 }
 
@@ -459,7 +463,7 @@ export def struct State {
  * @param opts {Options} resolved options
  * @return {State} initial state
  */
-export func newState(opts as Options) {
+export func newState(opts as Options) as State {
     return State{
         options: $opts,
         spec: frames.get($opts.name),
@@ -481,7 +485,7 @@ export func newState(opts as Options) {
  * @param c {Command} command to apply
  * @return {State} state after it
  */
-export func applyCommand(st as State, c as Command) {
+export func applyCommand(st as State, c as Command) as State {
     def out as State init $st;
     if ($c.kind == CMD_STOP) {
         $out.stopped = true;
@@ -508,7 +512,7 @@ export func applyCommand(st as State, c as Command) {
  * @param rows {int} rows written
  * @return {State} state with `rows` set
  */
-export func drewRows(st as State, rows as int) {
+export func drewRows(st as State, rows as int) as State {
     def out as State init $st;
     $out.rows = $rows;
     return $out;
@@ -519,7 +523,7 @@ export func drewRows(st as State, rows as int) {
  * @param st {State} current state
  * @return {string} frame text
  */
-export func currentFrame(st as State) {
+export func currentFrame(st as State) as string {
     return $st.spec.frames[$st.index % len($st.spec.frames)];
 }
 
@@ -529,7 +533,7 @@ export func currentFrame(st as State) {
  * @param counted {bool} whether a frame was written
  * @return {State} advanced state
  */
-export func advance(st as State, counted as bool) {
+export func advance(st as State, counted as bool) as State {
     def out as State init $st;
     if ($counted) {
         $out.drawn = $out.drawn + 1;
@@ -547,7 +551,7 @@ export func advance(st as State, counted as bool) {
  * @param opts {Options} see `options`
  * @return {Spinner} handle for the other verbs
  */
-export func startSpinner(opts as Options) {
+export func startSpinner(opts as Options) as Spinner {
     def o as Options init resolveOptions($opts);
     def cmds as channel of Command init channel.make(QUEUE);
     def draw as bool init drawable($o.stream);
@@ -557,7 +561,7 @@ export func startSpinner(opts as Options) {
             writeTo($st.options.stream, hideCursor());
         }
         while (not $st.stopped) {
-            while (channel.len($cmds) > 0) {
+            while (channel.size($cmds) > 0) {
                 $st = applyCommand($st, channel.recv($cmds));
             }
             if ($st.stopped) {
@@ -592,7 +596,7 @@ export func startSpinner(opts as Options) {
  * @return {Spinner} handle with `options` updated; use it from now on
  * @throws {Error} kind "closed" when the spinner was already removed
  */
-export func updateSpinner(sp as Spinner, opts as Options) {
+export func updateSpinner(sp as Spinner, opts as Options) as Spinner {
     def o as Options init resolveOptions($opts);
     channel.send($sp.commands, Command{kind: CMD_UPDATE, text: "", options: $o});
     def out as Spinner init $sp;
@@ -607,7 +611,7 @@ export func updateSpinner(sp as Spinner, opts as Options) {
  * @return {Spinner} the same handle
  * @throws {Error} kind "closed" when the spinner was already removed
  */
-export func statusSpinner(sp as Spinner, msg as string) {
+export func statusSpinner(sp as Spinner, msg as string) as Spinner {
     channel.send($sp.commands, Command{kind: CMD_STATUS, text: $msg, options: $sp.options});
     return $sp;
 }
@@ -620,7 +624,7 @@ export func statusSpinner(sp as Spinner, msg as string) {
  * @return {int} frames drawn; 0 off a terminal
  * @throws {Error} kind "closed" when the spinner was already removed
  */
-export func removeSpinner(sp as Spinner) {
+export func removeSpinner(sp as Spinner) as int {
     channel.send($sp.commands, Command{kind: CMD_STOP, text: "", options: $sp.options});
     def drawn as int init task.wait($sp.worker);
     channel.close($sp.commands);
@@ -637,7 +641,7 @@ export func removeSpinner(sp as Spinner) {
  * @return {int} frames drawn; 0 off a terminal
  * @throws {Error} kind "closed" when the spinner was already removed
  */
-export func finishSpinner(sp as Spinner, mark as string, msg as string) {
+export func finishSpinner(sp as Spinner, mark as string, msg as string) as int {
     def drawn as int init removeSpinner($sp);
     def line as string init renderBlock($mark, $msg, len($mark), terminalWidth($sp.options.stream));
     if (strings.trim($line) == "") {
@@ -663,7 +667,7 @@ export def struct Size {
  * @param name {string} catalogue name; unknown falls back to `dots`
  * @return {Size} columns and rows
  */
-export func spinnerSize(name as string) {
+export func spinnerSize(name as string) as Size {
     def spec as frames.Frames init frames.get($name);
     return Size{cols: $spec.cols, rows: $spec.rows};
 }
@@ -672,6 +676,6 @@ export func spinnerSize(name as string) {
  * All catalogue names, for a `--spinner` flag's help or a picker.
  * @return {list of string} names, sorted
  */
-export func spinnerNames() {
+export func spinnerNames() as list of string {
     return frames.names();
 }

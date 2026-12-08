@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.27.0
+# pragma-jennifer-version: >=0.29.0
 #
 # The frame data is from the cli-spinners project (MIT), by Sindre Sorhus:
 # https://github.com/sindresorhus/cli-spinners
@@ -1421,7 +1421,7 @@ def const CATALOGUE as map of string to Frames init {
  * Every catalogue name.
  * @return {list of string} names, sorted
  */
-export func names() {
+export func names() as list of string {
     def out as list of string init maps.keys(CATALOGUE);
     return lists.sort($out);
 }
@@ -1431,7 +1431,7 @@ export func names() {
  * @param name {string} name to look up
  * @return {bool} true when `get` returns that animation, not the default
  */
-export func has(name as string) {
+export func has(name as string) as bool {
     return maps.has(CATALOGUE, $name);
 }
 
@@ -1440,7 +1440,7 @@ export func has(name as string) {
  * @param name {string} catalogue name
  * @return {Frames} the animation, or `DEFAULT_NAME`'s when unknown
  */
-export func get(name as string) {
+export func get(name as string) as Frames {
     if (maps.has(CATALOGUE, $name)) {
         return CATALOGUE[$name];
     }

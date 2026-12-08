@@ -1,6 +1,6 @@
 [package]
 name = "@skiffyard/clispinner"
-version = "0.4.0"
+version = "0.5.0"
 description = "A terminal spinner that animates in its own task: 91 animations, status text, nothing drawn off a terminal"
 license = "MIT"
 authors = ["mplx <mplx@jennifer-lang.dev>"]
@@ -20,13 +20,13 @@ manual = "https://skiffyard.github.io/deck-clispinner/"
 # Jennifer engines that can run this deck.
 #
 # A floor, not a caret: the deck needs `time.fromMilliseconds`, `spawn` with
-# cooperative cancellation, and `channel.len` for the non-blocking command poll,
+# cooperative cancellation, and `channel.size` for the non-blocking command poll,
 # and the language is pre-1.0. jennifer-tiny is not excluded: the deck touches
 # no capability a tiny build lacks. It stubs `term`, but the width lookup is
 # guarded and falls back to 80 columns, and `os.isTerminal` reports false there
 # anyway, which the spinner already treats as "draw nothing".
 [engines]
-jennifer = ">=0.27.0"
+jennifer = ">=0.29.0"
 
 # Runtime requirements: deck = version constraint. Registry decks only, and they
 # MUST be scoped. This deck uses nothing but bundled stdlib modules (io, os,

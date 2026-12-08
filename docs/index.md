@@ -10,7 +10,7 @@ This deck is part of [Skiffyard](https://github.com/skiffyard), small community 
 
 ```toml
 [decks]
-"@skiffyard/clispinner" = "^0.4.0"
+"@skiffyard/clispinner" = "^0.5.0"
 ```
 
 `jvc install` vendors it to `vendor/skiffyard/clispinner/`. Import it by its scoped
