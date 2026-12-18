@@ -119,7 +119,7 @@ func testFitStatusGivesUpWhenNothingFits() {
 }
 
 func testRenderBlockKeepsTheLineInsideTheTerminal() {
-    # This is the wrapping bug: `material` is 20 columns, and a 38-column status
+    # The wrapping case: `material` is 20 columns, and a 38-column status
     # beside it needs 59. In a 40-column terminal that spills onto a second row,
     # and the next erase only clears the row the cursor is on.
     def spec as frames.Frames init frames.get("material");
