@@ -18,9 +18,7 @@ It deliberately is not:
 - **Several spinners at once.** Each spinner erases the rows it drew last;
   two on one stream would erase each other.
 - **Colour.** Frames and status are written as given; a caller that wants
-  colour puts the escape sequences in the status text. (The deck roadmap in
-  `jennifer` describes the deck as colourable through `ansi`; the code has no
-  colour support.)
+  colour puts the escape sequences in the status text.
 - **An app.** It has a scoped name and no `bin`; `demo.j` sits outside
   `src/` so it is never vendored.
 
@@ -62,8 +60,7 @@ It deliberately is not:
   `cli-spinners` npm™ package (MIT), so `dots` or `line` look the way users
   expect; `src/frames.j` is generated from its `spinners.json`. One is the
   deck's own: `soccerVertical`, the only multi-row animation.
-- **MIT licence**, matching the animation data it carries. The deck is not
-  on the shared deck CI layer.
+- **MIT licence**, matching the animation data it carries.
 
 ## Errors
 
@@ -92,8 +89,7 @@ round trip, off a terminal, so nothing is drawn. `src/frames_test.j` checks
 the catalogue (sorted names, the default and the fallback, `has`, every
 animation usable, the one multi-row animation). Drawing on a real
 terminal is checked by hand with `demo.j` (the tour, `multiline` and
-`names`). There is no CI gate in this repository; the tests and
-`jennifer lint src/*.j demo.j` are run by hand.
+`names`). CI runs `tools/check-all.sh`, the full gate.
 
 ## Known limitations and open questions
 
