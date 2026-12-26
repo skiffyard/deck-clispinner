@@ -115,6 +115,6 @@ terminal is checked by hand with `demo.j` (the tour, `multiline` and
   poll (0.29.0). The deck also needs `time.fromMilliseconds`, `spawn`, and
   `strings.replicate` in `demo.j`.
 - `term.size` and `os.isTerminal`. No capability is required; on
-  `jennifer-tiny` `term` is a stub, the size falls back, and `os.isTerminal`
-  reports false, so the spinner draws nothing.
+  `jennifer-tiny` `term` is a stub, so the width falls back to 80 columns; the
+  spinner draws as usual.
 - Bundled modules only; no `[decks]` dependencies.
