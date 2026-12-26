@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: MIT -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # @skiffyard/clispinner
 
 A terminal spinner for Jennifer. The animation runs in its own `spawn`ed task,
