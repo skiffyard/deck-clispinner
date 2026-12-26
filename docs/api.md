@@ -13,6 +13,8 @@
 | `options(name, label)` | an `Options` with defaults filled in |
 | `spinnerNames()` | all 91 animation names, sorted |
 | `spinnerSize(name)` | the animation's `Size` (`cols`, `rows`) |
+| `hasSpinner(name)` | whether the catalogue has the name |
+| `spinnerFrames(name)` | the animation's frames, for drawing them yourself |
 
 Every verb takes the handle because the handle carries the command channel.
 `spawn` deep-copies its scope at launch, so the task never sees later writes to
@@ -27,13 +29,44 @@ removed spinner throws a `closed` error. Always call `removeSpinner` or
 def o as spinner.Options init spinner.options("dots", "working");
 $o.speed = 40;                    # ms per frame; 0 uses the animation's own
 $o.stream = spinner.STDOUT;       # default spinner.STDERR
+$o.row = 3;                       # from 1; 0 is the row the cursor is on
+$o.col = 10;                      # from 1; 0 is the first column
+$o.width = 24;                    # 0 reaches to the terminal's edge
+$o.keepCursor = true;             # never hide or show the cursor
 ```
 
 Build options with `options(name, label)`: the struct will gain fields, the
 call will not. An unknown or empty name falls back to `dots` instead of
-throwing, so user input can be passed through; `has(name)` in `src/frames.j`
-validates it. Any stream other than `STDOUT` becomes `STDERR`, and a negative
+throwing, so user input can be passed through; `hasSpinner(name)` validates
+it. Any stream other than `STDOUT` becomes `STDERR`, and a negative
 speed becomes 0.
+
+## In a full-screen program
+
+With `row`, `col` or `width` set, the spinner draws only in that area and
+leaves the rest of the row alone. Each row is padded with spaces to the width,
+the status is cut to it, and the cursor is put back after every frame.
+`removeSpinner` blanks the area; `finishSpinner` leaves `mark msg` in it, with
+no newline. An area is cut at the terminal's edge, and one outside the
+terminal is not drawn. A frame wider than the area is left out.
+
+- Set `keepCursor` when the program hides the cursor itself. A terminal does
+  not tell whether its cursor is visible, so the spinner cannot restore it.
+- `updateSpinner` takes complete options: to keep the position, change the
+  fields of `$sp.options` instead of building new ones.
+- The spinner writes from its own task. Write each of your own positioned
+  outputs (cursor move and text) in one call, or a frame can land between them.
+
+To draw the frames in your own loop, use `spinnerFrames(name)`,
+`spinnerSize(name)` and `intervalOf(options(name, ""))`. The catalogue module
+`frames.j` is public API too: `frames.get(name)` returns all of it as one
+`Frames` struct.
+
+```jennifer
+import "@skiffyard/clispinner/frames.j" as frames;
+
+def f as frames.Frames init frames.get("moon");   # name, interval, cols, rows, frames
+```
 
 ## Off a terminal it draws nothing
 

@@ -4,8 +4,8 @@
 # Cheatsheet
 
 Every export of `@skiffyard/clispinner`. Programs import the deck once and
-use the spinner verbs; the catalogue module `frames.j` is imported by path
-when a program wants to validate a name before passing it.
+use the spinner verbs; the catalogue module `frames.j` is public too, imported
+by path when a program wants an animation as one `Frames` struct.
 
 ```jennifer
 import "@skiffyard/clispinner/" as clispinner;
@@ -24,6 +24,8 @@ import "@skiffyard/clispinner/frames.j" as frames;
 | `clispinner.options(name as string, label as string)` | `Options` | options with speed 0 and stream `STDERR` |
 | `clispinner.spinnerNames()` | `list of string` | every catalogue name, sorted |
 | `clispinner.spinnerSize(name as string)` | `Size` | the room an animation needs |
+| `clispinner.hasSpinner(name as string)` | `bool` | whether the catalogue has the name |
+| `clispinner.spinnerFrames(name as string)` | `list of string` | an animation's frames, for drawing them yourself |
 
 ## Options and layout
 
@@ -92,6 +94,10 @@ How a spinner looks and where it writes. Build one with `options`.
 - `speed as int`: frame interval in ms; 0 or less uses the animation's own
 - `label as string`: initial status text
 - `stream as string`: `STDOUT` or `STDERR`; anything else means `STDERR`
+- `row as int`: screen row to draw at, from 1; 0 is the row the cursor is on
+- `col as int`: screen column to draw at, from 1; 0 is the first
+- `width as int`: columns to draw in, padded with spaces; 0 reaches to the terminal's edge
+- `keepCursor as bool`: never hide or show the cursor; read by `startSpinner` only
 
 ### `Spinner`
 
@@ -119,6 +125,7 @@ The animating task's state.
 - `index as int`: next frame to draw, not wrapped
 - `drawn as int`: frames written
 - `rows as int`: lines the block on screen occupies, for the next erase
+- `shown as Options`: the options the block on screen was drawn with
 - `stopped as bool`: whether a stop command has arrived
 
 ### `Size`

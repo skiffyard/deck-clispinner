@@ -16,7 +16,7 @@ It deliberately is not:
 - **A progress bar.** There is no percentage, count or rate; the status text
   is free, so a caller writes `"12 of 40"` itself.
 - **Several spinners at once.** Each spinner erases the rows it drew last;
-  two on one stream would erase each other.
+  two on one stream would erase each other, unless each has its own area.
 - **Colour.** Frames and status are written as given; a caller that wants
   colour puts the escape sequences in the status text.
 - **An app.** It has a scoped name and no `bin`; `demo.j` sits outside
@@ -53,6 +53,15 @@ It deliberately is not:
   is clipped to its height minus one, since the cursor-up erase cannot reach
   rows that scrolled off. Width and height are read on every frame, with
   80 by 24 (`FALLBACK_COLS`, `FALLBACK_ROWS`) when they cannot be read.
+- **An area is opt-in and never erases a line.** With `row`, `col` or `width`
+  set, every row is padded to the width, so a frame overwrites the last one
+  and what is beside it stays. The cursor is saved and restored in the same
+  write (`ESC 7`, `ESC 8`), so the program's own output goes on where it was
+  and the terminal's last column can be used. A frame too wide for its area is
+  left out: cutting it could split a wide character.
+- **`keepCursor` instead of restoring the state.** A terminal does not
+  reliably report whether its cursor is visible, and the question would have
+  to be read from the program's own input. The caller knows, so it says so.
 - **Measured sizes.** `len` counts runes, not terminal columns, so each
   animation carries its size in columns and rows, and frames are padded to
   it so the status column does not move.
@@ -96,8 +105,9 @@ terminal is checked by hand with `demo.j` (the tour, `multiline` and
 - Status width is counted in runes, so wide characters (CJK, most emoji) in
   a status can still overflow and wrap.
 - A stream change in `updateSpinner` is not re-checked for being a terminal.
-- `frames.has` validates a name, but is reached only through `src/frames.j`,
-  not the entry module.
+- The spinner and the program write to the same terminal from two tasks. A
+  frame is one write, but output the program splits over several writes can be
+  interleaved with it.
 
 ## Dependencies on the interpreter
 

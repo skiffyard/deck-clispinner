@@ -552,3 +552,111 @@ func sendAfterFinish() {
     finishSpinner($sp, "", "");
     channel.send($sp.commands, Command{kind: CMD_STATUS, text: "too late", options: $sp.options});
 }
+
+# Laying out a status costs what is shown, not what the status holds: it runs
+# on every frame.
+func testLayoutOfAVeryLongStatusIsFast() {
+    def status as string init strings.replicate("ab\n", 20000);
+    def start as time.Time init time.now();
+    testing.assertEqual(layoutStatus($status, 2, 10), ["ab", "ab…"]);
+    testing.assertTrue(time.milliseconds(time.sub(time.now(), $start)) < 2000);
+}
+
+# --- drawing in an area -----------------------------------------------------
+
+# at builds options for an area, for the "line" animation (1 column).
+func at(row as int, col as int, width as int, label as string) {
+    def o as Options init options("line", $label);
+    $o.row = $row;
+    $o.col = $col;
+    $o.width = $width;
+    return $o;
+}
+
+func testOptionsDrawOnTheWholeLine() {
+    def o as Options init options("dots", "x");
+    testing.assertFalse(positioned($o));
+    testing.assertFalse($o.keepCursor);
+}
+
+func testResolveOptionsRejectsANegativeArea() {
+    def o as Options init resolveOptions(at(-1, -2, -3, ""));
+    testing.assertEqual([$o.row, $o.col, $o.width], [0, 0, 0]);
+}
+
+func testAnAreaIsWrittenAtItsPlaceAndPadded() {
+    def d as Drawn init drawFrame(newState(at(3, 5, 8, "go")), 40, 10);
+    testing.assertEqual($d.text, esc() + "7" + esc() + "[3;5H" + "- go    " + esc() + "8");
+    testing.assertFalse(strings.contains($d.text, eraseLine()));
+}
+
+func testAnAreaWithoutARowStaysOnTheCursorsRow() {
+    def d as Drawn init drawFrame(newState(at(0, 5, 4, "")), 40, 10);
+    testing.assertEqual($d.text, esc() + "7" + esc() + "[5G" + "-   " + esc() + "8");
+}
+
+func testAnAreaIsCutAtTheTerminalsEdge() {
+    testing.assertEqual(fitArea(at(1, 38, 10, ""), 40, 10).width, 3);
+    testing.assertEqual(fitArea(at(1, 38, 0, ""), 40, 10).width, 3);
+    testing.assertEqual(fitArea(at(1, 0, 0, ""), 40, 10).width, 40);
+}
+
+func testAnAreaOffTheScreenDrawsNothing() {
+    testing.assertEqual(drawFrame(newState(at(1, 41, 5, "x")), 40, 10).text, "");
+    testing.assertEqual(drawFrame(newState(at(11, 1, 5, "x")), 40, 10).text, "");
+}
+
+func testAStatusIsCutToItsArea() {
+    testing.assertEqual(areaLines("-", "loading", 1, 6), ["- loa…"]);
+    # a frame wider than the area is left out, not drawn over what is beside it
+    testing.assertEqual(areaLines("<=====>", "abc", 7, 5), ["abc  "]);
+}
+
+func testAWideFrameCountsItsColumns() {
+    # an emoji is one rune and two columns
+    def moon as string init spinnerFrames("moon")[0];
+    testing.assertEqual(areaLines($moon, "go", 3, 8), [$moon + " go  "]);
+}
+
+func testAMovedAreaIsBlankedWhereItWas() {
+    def st as State init newState(at(3, 5, 8, "go"));
+    $st = advance(drawFrame($st, 40, 10).state, true);
+    # drawn again in place: nothing is erased first
+    testing.assertFalse(strings.contains(drawFrame($st, 40, 10).text, "[3;5H        "));
+    $st = applyCommand($st, Command{kind: CMD_UPDATE, text: "", options: at(4, 1, 8, "go")});
+    def text as string init drawFrame($st, 40, 10).text;
+    testing.assertContains($text, "[3;5H        ");
+    testing.assertContains($text, "[4;1H- go    ");
+}
+
+func testRemovingAnAreaBlanksOnlyTheArea() {
+    def st as State init newState(at(3, 5, 4, ""));
+    testing.assertEqual(eraseShown($st, 40, 10), "");
+    $st = advance(drawFrame($st, 40, 10).state, true);
+    testing.assertEqual(
+        eraseShown($st, 40, 10),
+        esc() + "7" + esc() + "[3;5H" + "    " + esc() + "8");
+}
+
+func testATallAnimationIsClippedToTheRowsBelowIt() {
+    def o as Options init options("soccerVertical", "");
+    $o.row = 8;
+    testing.assertEqual(drawFrame(newState($o), 40, 10).state.rows, 3);
+}
+
+func testTheWholeLineIsDrawnAsBefore() {
+    def d as Drawn init drawFrame(newState(options("line", "hi")), 40, 10);
+    testing.assertEqual($d.text, eraseLine() + "- hi");
+}
+
+# --- the catalogue through the entry module ---------------------------------
+
+func testHasSpinnerDistinguishesKnownFromUnknown() {
+    testing.assertTrue(hasSpinner("moon"));
+    testing.assertFalse(hasSpinner("nope"));
+}
+
+func testSpinnerFramesAreTheCatalogues() {
+    testing.assertEqual(spinnerFrames("line"), frames.get("line").frames);
+    testing.assertEqual(spinnerFrames("nope"), frames.get("dots").frames);
+}
