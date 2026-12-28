@@ -151,10 +151,9 @@ jennifer test src/clispinner_test.j    # API and state machine
 jennifer test src/frames_test.j        # the catalogue
 tools/check-docs.sh                    # docs against the code
 tools/pack.sh dist                     # build the release archive
-jennifer lint demo.j                   # the demo is outside the gate
-./demo.j                               # the tour; needs a terminal
-./demo.j multiline                     # soccerVertical and a multi-row status
-./demo.j names                         # list every spinner
+examples/demo.j                        # the tour, in a terminal
+examples/demo.j multiline              # soccerVertical and a multi-row status
+examples/demo.j names                  # list every spinner
 ```
 
 The tests run off a terminal, so nothing is drawn. The state machine is tested

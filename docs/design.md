@@ -16,8 +16,8 @@ It deliberately is not:
   two on one stream would erase each other, unless each has its own area.
 - **Colour.** Frames and status are written as given; a caller that wants
   colour puts the escape sequences in the status text.
-- **An app.** It has a scoped name and no `bin`; `demo.j` sits outside
-  `src/` so it is never vendored.
+- **An app.** It has a scoped name and no `bin`; `examples/demo.j` sits
+  outside `src/`, so it is never vendored.
 
 ## Decisions
 
@@ -94,8 +94,9 @@ multi-row statuses, cutting and clipping), and the task through a command
 round trip, off a terminal, so nothing is drawn. `src/frames_test.j` checks
 the catalogue (sorted names, the default and the fallback, `has`, every
 animation usable, the one multi-row animation). Drawing on a real
-terminal is checked by hand with `demo.j` (the tour, `multiline` and
-`names`). CI runs `tools/check-all.sh`, the full gate.
+terminal is checked by hand with `examples/demo.j` (the tour, `multiline` and
+`names`). CI runs `tools/check-all.sh`, the full gate, which runs the tour off
+a terminal.
 
 ## Known limitations and open questions
 
@@ -110,7 +111,7 @@ terminal is checked by hand with `demo.j` (the tour, `multiline` and
 
 - The floor is `>=0.29.0`, for `channel.size` in the non-blocking command
   poll (0.29.0). The deck also needs `time.fromMilliseconds`, `spawn`, and
-  `strings.replicate` in `demo.j`.
+  `strings.replicate` in `examples/demo.j`.
 - `term.size` and `os.isTerminal`. No capability is required; on
   `jennifer-tiny` `term` is a stub, so the width falls back to 80 columns; the
   spinner draws as usual.

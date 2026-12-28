@@ -3,19 +3,19 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
 # pragma-jennifer-version: >=0.29.0
 #
-# Hand-run demo; needs a terminal. It lives outside `src/`, so it is never
-# vendored.
+# The spinner in action. Run it in a terminal: anywhere else, as in CI, it
+# draws no frames and prints only the results.
 #
-#     ./demo.j            the tour
-#     ./demo.j multiline  the multi-row spinner and its status block
-#     ./demo.j names      list every spinner name
+#     jennifer run examples/demo.j            the tour
+#     jennifer run examples/demo.j multiline  the multi-row spinner and its status block
+#     jennifer run examples/demo.j names      list every spinner name
 
 use io;
 use os;
 use strings;
 use time;
 
-import "./src/clispinner.j" as spinner;
+import "../src/clispinner.j" as spinner;
 
 func pause(ms as int) {
     time.sleep(time.fromMilliseconds($ms));
