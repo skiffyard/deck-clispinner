@@ -20,6 +20,9 @@ blocks until the task has finished and closes the channel, so sending to a
 removed spinner throws a `closed` error. Always call `removeSpinner` or
 `finishSpinner`: a running spinner keeps the cursor hidden.
 
+When the task fails (its stream cannot be written), the next command throws
+`closed`, and `removeSpinner` or `finishSpinner` throws what stopped it.
+
 ## Options
 
 ```jennifer
@@ -36,7 +39,8 @@ Build options with `options(name, label)`: the struct will gain fields, the
 call will not. An unknown or empty name falls back to `dots` instead of
 throwing, so user input can be passed through; `hasSpinner(name)` validates
 it. Any stream other than `STDOUT` becomes `STDERR`, and a negative
-speed becomes 0.
+speed becomes 0. A speed over 9223372036854 ms, which the interpreter cannot
+wait for, throws kind `"clispinner"`.
 
 ## In a full-screen program
 

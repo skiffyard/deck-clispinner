@@ -23,6 +23,7 @@
 use channel;
 use convert;
 use io;
+use math;
 use os;
 use strings;
 use task;
@@ -41,6 +42,9 @@ def const CMD_UPDATE as string init "update";
 /** Commands that may be queued before a sender blocks. */
 def const QUEUE as int init 32;
 
+/** Longest frame interval in ms: what the interpreter can wait. */
+def const MAX_SPEED as int init 9223372036854;
+
 /** Stream name for standard output. */
 export def const STDOUT as string init "stdout";
 /** Stream name for standard error, the default. */
@@ -49,7 +53,8 @@ export def const STDERR as string init "stderr";
 /**
  * How a spinner looks and where it writes. Build one with `options`.
  * @field name {string} catalogue name; unknown or "" falls back to `dots`
- * @field speed {int} frame interval in ms; 0 or less uses the animation's own
+ * @field speed {int} frame interval in ms, at most 9223372036854; 0 or less uses the animation's
+ *   own
  * @field label {string} initial status text
  * @field stream {string} `STDOUT` or `STDERR`; anything else means `STDERR`
  * @field row {int} screen row to draw at, from 1; 0 is the row the cursor is on
@@ -323,8 +328,9 @@ export func layoutStatus(status as string, rows as int, width as int) as list of
  * the frame and, unless the frame alone is wider, at most `width - 1` runes
  * wide, so it does not wrap. The status
  * starts beside the first row and gets `width - frameCols - 2` runes per row
- * (one separating space, the last column left empty); see `layoutStatus`. The
- * frame is never cut.
+ * (one separating space, the last column left empty); see `layoutStatus`.
+ * Beside a frame of 0 columns there is no separating space. The frame is never
+ * cut.
  *
  * The last column stays empty because a line ending at the edge leaves the
  * cursor in the pending-wrap state, and terminals disagree on what the next
@@ -341,12 +347,19 @@ export func renderBlock(
     frameCols as int,
     width as int) as string {
     def rows as list of string init frameRows($frame);
-    def lines as list of string init layoutStatus($status, len($rows), $width - $frameCols - 2);
+    def gap as string init "";
+    if ($frameCols > 0) {
+        $gap = " ";
+    }
+    def lines as list of string init layoutStatus(
+        $status,
+        len($rows),
+        $width - $frameCols - len($gap) - 1);
     def out as list of string init [];
     def i as int init 0;
     while ($i < len($rows)) {
         if ($i < len($lines) and not ($lines[$i] == "")) {
-            $out[] = $rows[$i] + " " + $lines[$i];
+            $out[] = $rows[$i] + $gap + $lines[$i];
         } else {
             $out[] = $rows[$i];
         }
@@ -486,6 +499,8 @@ export func options(name as string, label as string) as Options {
  * width becomes 0.
  * @param opts {Options} options as supplied
  * @return {Options} resolved options
+ * @throws {Error} kind "clispinner" when the speed is longer than the
+ *   interpreter can wait (9223372036854 ms)
  */
 export func resolveOptions(opts as Options) as Options {
     def out as Options init $opts;
@@ -494,6 +509,12 @@ export func resolveOptions(opts as Options) as Options {
     }
     if (not ($out.stream == STDOUT)) {
         $out.stream = STDERR;
+    }
+    if ($out.speed > MAX_SPEED) {
+        throw Error{
+            kind: "clispinner",
+            message: "clispinner: the speed is at most {MAX_SPEED} ms, got {$out.speed}"
+        };
     }
     if ($out.speed < 0) {
         $out.speed = 0;
@@ -726,6 +747,132 @@ func drawFrame(st as State, cols as int, height as int) {
     return Drawn{text: $text + areaText($area, $lines), state: $out};
 }
 
+# redrawn steps back to the frame on screen, so a new status shows at once
+# without moving the animation on.
+func redrawn(st as State) {
+    def out as State init $st;
+    if ($out.index > 0) {
+        $out.index = $out.index - 1;
+    }
+    return $out;
+}
+
+# nowMs is the time in milliseconds.
+func nowMs() {
+    return time.unixMilliseconds(time.now());
+}
+
+# commandWithin takes the next command, waiting at most `ms`; one with an empty
+# kind when none came.
+func commandWithin(cmds as channel of Command, ms as int) {
+    try {
+        return channel.recvTimeout($cmds, $ms);
+    } catch (e) {
+        if ($e.kind != "timeout") {
+            throw $e;
+        }
+    }
+    def none as Command;
+    return $none;
+}
+
+# drawState writes the current frame and moves on to the next one.
+func drawState(st as State) {
+    def d as Drawn init drawFrame(
+        $st,
+        terminalWidth($st.options.stream),
+        terminalHeight($st.options.stream));
+    writeTo($st.options.stream, $d.text);
+    return advance($d.state, true);
+}
+
+# erased removes what a state has on screen.
+func erased(st as State) {
+    return eraseShown($st, terminalWidth($st.options.stream), terminalHeight($st.options.stream));
+}
+
+# Running is the state of a drawing task and when its next frame is due, in
+# milliseconds.
+def struct Running {
+    state as State,
+    due as int
+};
+
+# step waits for the next frame or a command, whichever comes first, and draws.
+# It does not sleep, so a command is acted on at once: a status redraws the
+# frame on screen, an update starts a new interval. A status does not extend
+# the interval, so a burst of them neither stops nor speeds up the animation.
+func step(run as Running, cmds as channel of Command) {
+    def st as State init $run.state;
+    def every as int init intervalOf($st.options);
+    # never longer than an interval, should the clock be set back
+    def left as int init math.min(math.max($run.due - nowMs(), 0), $every);
+    def c as Command init commandWithin($cmds, $left);
+    if ($c.kind == "") {
+        return Running{state: drawState($st), due: nowMs() + $every};
+    }
+    def due as int init $run.due;
+    def updated as bool init $c.kind == CMD_UPDATE;
+    $st = applyCommand($st, $c);
+    # what is queued is applied before drawing
+    while (not $st.stopped and channel.size($cmds) > 0) {
+        $c = channel.recv($cmds);
+        $updated = $updated or $c.kind == CMD_UPDATE;
+        $st = applyCommand($st, $c);
+    }
+    if ($st.stopped) {
+        return Running{state: $st, due: $due};
+    }
+    if ($updated) {
+        $due = nowMs() + intervalOf($st.options);
+    } else {
+        $st = redrawn($st);
+    }
+    return Running{state: drawState($st), due: $due};
+}
+
+# listening is the task off a terminal: it takes commands and draws nothing.
+func listening(st as State, cmds as channel of Command) {
+    def out as State init $st;
+    while (not $out.stopped) {
+        $out = applyCommand($out, channel.recv($cmds));
+    }
+    return $out.drawn;
+}
+
+# animate is the body of the task: it returns the frames drawn. When it fails,
+# the cursor is shown again and the block erased as far as the stream still
+# takes it, and the command channel is closed: a sender gets "closed" instead
+# of waiting for a task that is gone.
+func animate(o as Options, cmds as channel of Command, draw as bool) {
+    errdefer channel.close($cmds);
+    def st as State init newState($o);
+    if (not $draw) {
+        return listening($st, $cmds);
+    }
+    def shown as string init "";
+    if (not $o.keepCursor) {
+        $shown = showCursor();
+    }
+    def run as Running init Running{state: $st, due: 0};
+    try {
+        if (not $o.keepCursor) {
+            writeTo($o.stream, hideCursor());
+        }
+        $run = Running{state: drawState($st), due: nowMs() + intervalOf($o)};
+        while (not $run.state.stopped) {
+            $run = step($run, $cmds);
+        }
+    } catch (e) {
+        # the cursor first: composing the erase stops at once in a cancelled task
+        writeTo($run.state.options.stream, $shown);
+        writeTo($run.state.options.stream, erased($run.state));
+        throw $e;
+    }
+    writeTo($run.state.options.stream, erased($run.state) + $shown);
+    return $run.state.drawn;
+}
+
 /**
  * Launch the animating task and return at once. Whether to draw is decided
  * here, from `drawable` on the resolved stream, and not re-checked later.
@@ -736,47 +883,20 @@ func drawFrame(st as State, cols as int, height as int) {
  * With `row`, `col` or `width` set it draws only in that area, padded with
  * spaces, and puts the cursor back after every frame; the rest of the row is
  * left alone.
+ *
+ * When the task fails (the stream cannot be written), it shows the cursor
+ * again and ends: the next command throws kind "closed", and `removeSpinner`
+ * throws what stopped it.
  * @param opts {Options} see `options`
  * @return {Spinner} handle for the other verbs
+ * @throws {Error} kind "clispinner" when the speed is out of range
  */
 export func startSpinner(opts as Options) as Spinner {
     def o as Options init resolveOptions($opts);
     def cmds as channel of Command init channel.make(QUEUE);
     def draw as bool init drawable($o.stream);
     def worker as task of int init spawn {
-        def st as State init newState($o);
-        if ($draw and not $o.keepCursor) {
-            writeTo($st.options.stream, hideCursor());
-        }
-        while (not $st.stopped) {
-            while (channel.size($cmds) > 0) {
-                $st = applyCommand($st, channel.recv($cmds));
-            }
-            if ($st.stopped) {
-                continue;
-            }
-            if ($draw) {
-                def d as Drawn init drawFrame(
-                    $st,
-                    terminalWidth($st.options.stream),
-                    terminalHeight($st.options.stream));
-                writeTo($st.options.stream, $d.text);
-                $st = $d.state;
-            }
-            $st = advance($st, $draw);
-            time.sleep(time.fromMilliseconds(intervalOf($st.options)));
-        }
-        if ($draw) {
-            def last as string init eraseShown(
-                $st,
-                terminalWidth($st.options.stream),
-                terminalHeight($st.options.stream));
-            if (not $o.keepCursor) {
-                $last = $last + showCursor();
-            }
-            writeTo($st.options.stream, $last);
-        }
-        return $st.drawn;
+        return animate($o, $cmds, $draw);
     };
     return Spinner{commands: $cmds, worker: $worker, options: $o};
 }
@@ -789,7 +909,8 @@ export func startSpinner(opts as Options) as Spinner {
  * @param sp {Spinner} running spinner
  * @param opts {Options} complete new options, not a partial update
  * @return {Spinner} handle with `options` updated; use it from now on
- * @throws {Error} kind "closed" when the spinner was already removed
+ * @throws {Error} kind "closed" when the spinner was already removed or its
+ *   task failed; kind "clispinner" when the speed is out of range
  */
 export func updateSpinner(sp as Spinner, opts as Options) as Spinner {
     def o as Options init resolveOptions($opts);
@@ -804,7 +925,8 @@ export func updateSpinner(sp as Spinner, opts as Options) as Spinner {
  * @param sp {Spinner} running spinner
  * @param msg {string} new status; "" leaves the spinner bare
  * @return {Spinner} the same handle
- * @throws {Error} kind "closed" when the spinner was already removed
+ * @throws {Error} kind "closed" when the spinner was already removed or its
+ *   task failed
  */
 export func statusSpinner(sp as Spinner, msg as string) as Spinner {
     channel.send($sp.commands, Command{kind: CMD_STATUS, text: $msg, options: $sp.options});
@@ -817,11 +939,20 @@ export func statusSpinner(sp as Spinner, msg as string) as Spinner {
  * has finished, then closes the command channel, so nothing is written after it
  * returns.
  * @param sp {Spinner} spinner to stop
- * @return {int} frames drawn; 0 off a terminal
- * @throws {Error} kind "closed" when the spinner was already removed
+ * @return {int} frames drawn, a redraw for a new status included; 0 off a terminal
+ * @throws {Error} kind "closed" when the spinner was already removed; what
+ *   stopped the task when it failed
  */
 export func removeSpinner(sp as Spinner) as int {
-    channel.send($sp.commands, Command{kind: CMD_STOP, text: "", options: $sp.options});
+    try {
+        channel.send($sp.commands, Command{kind: CMD_STOP, text: "", options: $sp.options});
+    } catch (e) {
+        if ($e.kind == "closed") {
+            # a task that failed closed the channel: this throws its error
+            task.wait($sp.worker);
+        }
+        throw $e;
+    }
     def drawn as int init task.wait($sp.worker);
     channel.close($sp.commands);
     return $drawn;
@@ -835,8 +966,9 @@ export func removeSpinner(sp as Spinner) as int {
  * @param sp {Spinner} spinner to stop
  * @param mark {string} leading symbol, such as a check mark; "" for none
  * @param msg {string} line to leave behind
- * @return {int} frames drawn; 0 off a terminal
- * @throws {Error} kind "closed" when the spinner was already removed
+ * @return {int} frames drawn, a redraw for a new status included; 0 off a terminal
+ * @throws {Error} kind "closed" when the spinner was already removed; what
+ *   stopped the task when it failed
  */
 export func finishSpinner(sp as Spinner, mark as string, msg as string) as int {
     def drawn as int init removeSpinner($sp);

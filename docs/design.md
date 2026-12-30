@@ -26,6 +26,11 @@ It deliberately is not:
   task never sees later writes to the caller's variables; a command channel
   in the handle is the only shared state. Every verb takes the handle for
   that reason, and the channel holds 32 commands before a sender waits.
+- **The task waits for a command, not for the time to pass.** It blocks in
+  `channel.recvTimeout` for what is left of the frame interval, so
+  `removeSpinner` returns at once with a slow animation too. A status redraws
+  the frame on screen and keeps the interval; an update starts a new one. Off
+  a terminal the task only waits for commands.
 - **A pure state machine inside the task.** `newState`, `applyCommand`,
   `drewRows`, `advance`, `currentFrame` and `renderBlock` are pure functions
   over `State`, so the whole animation logic is tested without a terminal or
@@ -39,7 +44,8 @@ It deliberately is not:
   opt-in.
 - **Forgiving options.** An unknown or empty animation name falls back to
   `dots` (so user input can be passed through), any stream but `STDOUT` means
-  `STDERR`, and a negative speed means the animation's own interval. Options
+  `STDERR`, and a negative speed means the animation's own interval. A speed
+  the interpreter cannot wait for (over 9223372036854 ms) is refused. Options
   are built with `options(name, label)` so that new fields do not break
   callers.
 - **The block never wraps.** A redraw erases only the rows the last block
@@ -70,10 +76,18 @@ It deliberately is not:
 
 ## Errors
 
-The deck throws nothing of its own. Sending to a removed spinner fails in
-`channel` with a `"closed"` error, since `removeSpinner` closes the channel
-after the task has finished; that is a programming error, not a condition to
-handle. Reading the terminal size never throws (the fallback applies).
+The deck throws one error of its own, kind `"clispinner"`, for a speed the
+interpreter cannot wait for, before a task starts or a command is sent.
+Sending to a removed spinner fails in `channel` with a `"closed"` error, since
+`removeSpinner` closes the channel after the task has finished; that is a
+programming error, not a condition to handle.
+
+A task that fails (its stream cannot be written, or it was cancelled) closes
+the channel, so no sender waits for it, and tries to show the cursor and to
+erase its block; a cancelled one may leave the block. `removeSpinner` and
+`finishSpinner` then throw what stopped it.
+
+Reading the terminal size never throws (the fallback applies).
 
 ## Security and limits
 
@@ -91,7 +105,8 @@ handle. Reading the terminal size never throws (the fallback applies).
 `src/clispinner_test.j` covers the API and the state machine through its
 pure functions (commands, frame advance, drawn-row tracking, layout of
 multi-row statuses, cutting and clipping), and the task through a command
-round trip, off a terminal, so nothing is drawn. `src/frames_test.j` checks
+round trip, a stop during a long interval and a task that ends early, off a
+terminal, so nothing is drawn. `src/frames_test.j` checks
 the catalogue (sorted names, the default and the fallback, `has`, every
 animation usable, the one multi-row animation). Drawing on a real
 terminal is checked by hand with `examples/demo.j` (the tour, `multiline` and
@@ -109,8 +124,8 @@ a terminal.
 
 ## Dependencies on the interpreter
 
-- The floor is `>=0.29.0`, for `channel.size` in the non-blocking command
-  poll (0.29.0). The deck also needs `time.fromMilliseconds`, `spawn`, and
+- The floor is `>=0.29.0`, for `channel.size`, which drains the queued commands
+  (0.29.0). The deck also needs `time.fromMilliseconds`, `spawn`, and
   `strings.replicate` in `examples/demo.j`.
 - `term.size` and `os.isTerminal`. No capability is required; on
   `jennifer-tiny` `term` is a stub, so the width falls back to 80 columns; the

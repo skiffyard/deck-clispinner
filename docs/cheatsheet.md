@@ -88,7 +88,8 @@ Exported so the tests drive the state machine without a terminal.
 How a spinner looks and where it writes. Build one with `options`.
 
 - `name as string`: catalogue name; unknown or `""` falls back to `dots`
-- `speed as int`: frame interval in ms; 0 or less uses the animation's own
+- `speed as int`: frame interval in ms, at most 9223372036854; 0 or less uses the
+  animation's own
 - `label as string`: initial status text
 - `stream as string`: `STDOUT` or `STDERR`; anything else means `STDERR`
 - `row as int`: screen row to draw at, from 1; 0 is the row the cursor is on

@@ -17,7 +17,9 @@
 
 use testing;
 use channel;
+use math;
 use strings;
+use task;
 use time;
 
 # --- options ----------------------------------------------------------------
@@ -513,6 +515,109 @@ func sendAfterRemove() {
     def sp as Spinner init startSpinner(options("dots", ""));
     removeSpinner($sp);
     channel.send($sp.commands, Command{kind: CMD_STATUS, text: "too late", options: $sp.options});
+}
+
+func testRemovingTwiceThrowsClosed() {
+    testing.assertThrows("removeTwice", "closed");
+}
+
+func removeTwice() {
+    def sp as Spinner init startSpinner(options("dots", ""));
+    removeSpinner($sp);
+    removeSpinner($sp);
+}
+
+# A speed the interpreter cannot wait for is refused before a task starts.
+func testAnUnusableSpeedIsRefused() {
+    testing.assertThrows("startTooSlow", "clispinner");
+    testing.assertThrows("updateTooSlow", "clispinner");
+    def o as Options init options("dots", "");
+    $o.speed = MAX_SPEED;
+    testing.assertEqual(resolveOptions($o).speed, MAX_SPEED);
+}
+
+func tooSlow() {
+    def o as Options init options("dots", "");
+    $o.speed = math.MAX_INT;
+    return $o;
+}
+
+func startTooSlow() {
+    startSpinner(tooSlow());
+}
+
+func updateTooSlow() {
+    def sp as Spinner init startSpinner(options("dots", ""));
+    defer removeSpinner($sp);
+    updateSpinner($sp, tooSlow());
+}
+
+# A task that ended without a stop command closes the channel: a sender gets
+# an error instead of filling a queue nobody reads.
+func testAFailedTaskClosesTheChannel() {
+    def sp as Spinner init startSpinner(options("dots", ""));
+    task.cancel($sp.worker);
+    def kinds as list of string init [];
+    for (def i in 0..2 * QUEUE) {
+        try {
+            statusSpinner($sp, "still there?");
+        } catch (e) {
+            $kinds[] = $e.kind;
+            break;
+        }
+        time.sleep(time.fromMilliseconds(5));
+    }
+    testing.assertEqual($kinds, ["closed"]);
+    try {
+        removeSpinner($sp);
+    } catch (e) {
+        $kinds[] = $e.kind;
+    }
+    testing.assertEqual($kinds, ["closed", "cancelled"]);
+}
+
+# A slow animation takes a command at once, not at its next frame.
+func testRemoveDoesNotWaitForTheNextFrame() {
+    def o as Options init options("dots", "");
+    $o.speed = 3000;
+    def start as time.Time init time.now();
+    def sp as Spinner init startSpinner($o);
+    time.sleep(time.fromMilliseconds(30));
+    removeSpinner($sp);
+    testing.assertTrue(time.milliseconds(time.sub(time.now(), $start)) < 1500);
+}
+
+func testCommandWithinWaitsNoLongerThanAsked() {
+    def cmds as channel of Command init channel.make(1);
+    testing.assertEqual(commandWithin($cmds, 5).kind, "");
+    channel.send($cmds, Command{kind: CMD_STOP, text: "", options: options("", "")});
+    testing.assertEqual(commandWithin($cmds, 60000).kind, CMD_STOP);
+}
+
+# A stop queued behind other commands ends a step without a frame drawn.
+func testAStepTakesEveryQueuedCommand() {
+    def cmds as channel of Command init channel.make(3);
+    def o as Options init options("dots", "a");
+    channel.send($cmds, Command{kind: CMD_STATUS, text: "b", options: $o});
+    channel.send($cmds, Command{kind: CMD_UPDATE, text: "", options: options("line", "c")});
+    channel.send($cmds, Command{kind: CMD_STOP, text: "", options: $o});
+    def after as Running init step(Running{state: newState($o), due: nowMs() + 60000}, $cmds);
+    testing.assertTrue($after.state.stopped);
+    testing.assertEqual($after.state.status, "c");
+    testing.assertEqual($after.state.drawn, 0);
+}
+
+func testAStatusRedrawsTheFrameOnScreen() {
+    def st as State init advance(newState(options("dots", "a")), true);
+    testing.assertEqual(redrawn($st).index, 0);
+    testing.assertEqual(redrawn(newState(options("dots", "a"))).index, 0);
+}
+
+func testNoMarkLeavesNoSpace() {
+    testing.assertEqual(renderBlock("", "done", 0, 80), "done");
+    # the last column stays empty
+    testing.assertEqual(renderBlock("", "123456789", 0, 10), "123456789");
+    testing.assertEqual(renderBlock("", "1234567890", 0, 10), "12345678…");
 }
 
 func testManySpinnersRunIndependently() {
