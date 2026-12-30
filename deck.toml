@@ -1,6 +1,6 @@
 [package]
 name = "@skiffyard/clispinner"
-version = "0.6.0"
+version = "0.7.0"
 description = "A terminal spinner that animates in its own task: 91 animations, status text, nothing drawn off a terminal"
 license = "MIT"
 authors = ["mplx <mplx@jennifer-lang.dev>"]
